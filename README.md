@@ -14,6 +14,10 @@ Quality-of-life settings for the Claude desktop app, in one mod opened with `/kn
 
 ## Screenshots
 
+The `/knobs` settings:
+
+<img src="docs/screenshots/0-settings.png" alt="The Knobs settings pane" width="380">
+
 The same conversation with different settings:
 
 | Claude's default | Graphite, larger text, boxes, timestamps and tokens |
