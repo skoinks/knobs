@@ -1,0 +1,14 @@
+{
+  "name": "knobs",
+  "owner": {
+    "name": "Knobs"
+  },
+  "description": "Knobs for Claude Code: quality-of-life settings for the Claude desktop app",
+  "plugins": [
+    {
+      "name": "knobs",
+      "source": "./mods/knobs",
+      "description": "Quality-of-life settings for Claude, opened with /knobs: themes, readability, timestamps, agent graph, alerts, usage meter, find and export"
+    }
+  ]
+}

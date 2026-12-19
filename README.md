@@ -1,0 +1,60 @@
+# Knobs
+
+The knobs Claude didn't come with: quality-of-life settings for the Claude desktop app, in one mod opened with `/knobs`.
+
+- **Theme:** subdued primary palettes and accent colors.
+- **Readability:** text size, line and letter spacing, font, weight, message boxes, tool rows, folded code blocks.
+- **Timestamps** and **token counts** on messages.
+- **Subagent graph:** the session's subagents as a live branch graph above the message box.
+- **Alerts:** a soft sound when Claude finishes, fails, or needs your input, for when system notifications are muted. A subtle set and a more noticeable one.
+- **Usage:** your weekly limit against an even pace and your past weeks, with reminders.
+- **Find** (`/knobs-find`, or right-click > Find in session) and **export** (`/knobs-export`) for the session.
+
+## Screenshots
+
+The same conversation with different settings:
+
+| Claude's default | Graphite, larger text, boxes, timestamps and tokens |
+| --- | --- |
+| ![Default look](docs/screenshots/1-default.png) | ![Graphite theme](docs/screenshots/2-graphite.png) |
+| **Paper, serif, outlined boxes** | **Ink, high contrast, monospace** |
+| ![Paper theme](docs/screenshots/3-paper.png) | ![Ink theme](docs/screenshots/4-ink.png) |
+
+Subagents as branches above the message box:
+
+![Subagent graph](docs/screenshots/5-subagent-graph.png)
+
+Find in the session:
+
+![Find bar](docs/screenshots/6-find.png)
+
+## Install
+
+```
+claude plugin marketplace add skoinks/knobs
+claude plugin install knobs@knobs
+```
+
+Then run `/knobs` in a session.
+
+## Developing
+
+To load the mod from a working copy and reload it in every session when a file is saved, add this to the `env` block of `~/.claude/settings.json` (paths separated by `;` on Windows, `:` elsewhere), and uninstall the installed copy:
+
+```json
+"CLAUDE_CODE_PLUGIN_DIRS": "<path to this repo>/mods/knobs",
+"CLAUDE_CODE_PLUGIN_DIR_WATCH": "1"
+```
+
+Check and test:
+
+```
+claude plugin validate mods/knobs
+claude plugin test mods/knobs
+```
+
+`scripts/make_sounds.py` (Python with numpy and scipy) rebuilds the alert sounds in `mods/knobs/sounds/`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
