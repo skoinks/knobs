@@ -1,6 +1,8 @@
 # Knobs
 
-The knobs Claude didn't come with: quality-of-life settings for the Claude desktop app, in one mod opened with `/knobs`.
+The knobs Claude didn't come with.
+
+Quality-of-life settings for the Claude desktop app, in one mod opened with `/knobs`.
 
 - **Theme:** subdued primary palettes and accent colors.
 - **Readability:** text size, line and letter spacing, font, weight, message boxes, tool rows, folded code blocks.
