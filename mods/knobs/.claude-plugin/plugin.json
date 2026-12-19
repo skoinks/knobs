@@ -3,5 +3,5 @@
   "version": "0.9.0",
   "description": "Quality-of-life settings for Claude, opened with /knobs: themes, readability, timestamps, agent graph, alerts, usage meter, find and export",
   "types": "./types/index.d.ts",
-  "license": "MIT"
+  "license": "Apache-2.0"
 }

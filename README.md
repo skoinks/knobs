@@ -59,4 +59,4 @@ claude plugin test mods/knobs
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+Apache 2.0, see [LICENSE](LICENSE). If you share Knobs or something built from it, keep the [NOTICE](NOTICE) file with it.
