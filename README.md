@@ -32,12 +32,18 @@ Find in the session:
 
 ## Install
 
+Needs Claude Code 2.1.347 or newer, with mods. Built for the Claude desktop app on Windows; other platforms are untested.
+
+The easy way: paste `https://github.com/skoinks/knobs` into Claude and ask it to install it.
+
+Or run:
+
 ```
 claude plugin marketplace add skoinks/knobs
 claude plugin install knobs@knobs
 ```
 
-Then run `/knobs` in a session.
+Then run `/reload-plugins` (or start a new session) and open `/knobs`.
 
 ## Developing
 
