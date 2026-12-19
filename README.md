@@ -45,6 +45,14 @@ claude plugin install knobs@knobs
 
 Then run `/reload-plugins` (or start a new session) and open `/knobs`.
 
+## Limitations
+
+- **Tested on the Windows desktop app only.** On macOS and Linux, sounds go through Claude Code's own audio player, which is untested. The terminal and VS Code draw some features differently.
+- **Timestamps, token counts and file changes read Claude Code's transcript files.** That format is internal and can change with any update, so these may stop working until Knobs catches up.
+- **Your own messages' time is part of their text** in the desktop app, in small subscript digits. The app draws only the text of your messages, so that time can't take the timestamp font and color settings.
+- **File changes counts Claude's edit and write tools** only. Files changed through shell commands are not counted.
+- **Find jumps only to messages the app has loaded.** For an older match, scroll up first, then press Next again.
+
 ## Developing
 
 To load the mod from a working copy and reload it in every session when a file is saved, add this to the `env` block of `~/.claude/settings.json` (paths separated by `;` on Windows, `:` elsewhere), and uninstall the installed copy:
