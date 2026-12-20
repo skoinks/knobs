@@ -34,6 +34,10 @@ Find in the session:
 
 ![Find bar](docs/screenshots/6-find.png)
 
+The usage graph (right-click > Usage graph), with the 5-hour window beside the weekly one on plans that have it:
+
+![Usage graph](docs/screenshots/7-usage-graph.png)
+
 ## Install
 
 Needs Claude Code 2.1.347 or newer, with mods. Built for the Claude desktop app on Windows; other platforms are untested.
