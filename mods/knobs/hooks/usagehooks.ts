@@ -1,19 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionRateLimit } from 'claude-code'
 
-import type { UsageHistory, UsageView } from '../types'
+import type { UsageHistory, UsageSettings, UsageShown, UsageView } from '../types'
 import { DEFAULTS } from './readable'
-import { EMPTY, FIVE_HOURS, WEEK, chart, fiveReminderFor, record, reminderFor, view, windowKey } from './usage'
+import { EMPTY, FIVE_HOURS, WEEK, bandPanel, chart, fiveReminderFor, record, reminderFor, view, windowKey } from './usage'
+import { showUsageGraph } from './usageband'
 import type { Reminder, Span } from './usage'
 
 // Each file that reads a value declares its atom; register.tsx declares the same ones.
-const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-15' })
-const usage = atom({ plugin: 'knobs', key: 'usage' } as const, null as { view: UsageView; chart: string } | null, {
-  shape: 'usage-2',
-})
-const usageFive = atom({ plugin: 'knobs', key: 'usageFive' } as const, null as { view: UsageView; chart: string } | null, {
-  shape: 'usage-2',
-})
+const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-16' })
+const usage = atom({ plugin: 'knobs', key: 'usage' } as const, null as UsageShown | null, { shape: 'usage-3' })
+const usageFive = atom({ plugin: 'knobs', key: 'usageFive' } as const, null as UsageShown | null, { shape: 'usage-3' })
 
 function history(stored: unknown): UsageHistory {
   const h = stored as Partial<UsageHistory> | undefined
@@ -36,7 +33,7 @@ const METERS: Meter[] = [
 ]
 
 /** Logs one window, updates the pane's view, and reminds once per window when it calls for it. */
-async function logWindow($: EngineInterface, m: Meter, limit: SessionRateLimit, wantsReminders: boolean): Promise<void> {
+async function logWindow($: EngineInterface, m: Meter, limit: SessionRateLimit, reminders: UsageSettings['reminders']): Promise<void> {
   if (!limit.resetsAt) return
   const resetsAt = windowKey(limit.resetsAt)
   const now = await $.clock.now()
@@ -44,27 +41,28 @@ async function logWindow($: EngineInterface, m: Meter, limit: SessionRateLimit, 
     const held = await $.store.get(m.storeKey, { isVersioned: true })
     let h = record(history(held.value), now, limit.percentUsed, resetsAt, m.span)
     const v = view(h, now, limit.percentUsed, resetsAt, m.span)
-    const reminder = wantsReminders ? m.remind(v) : undefined
+    const reminder = reminders !== 'off' ? m.remind(v) : undefined
     const done = h.reminded[resetsAt] ?? []
     const remind = reminder && !done.includes(reminder.key) ? reminder : undefined
     if (remind) h = { ...h, reminded: { ...h.reminded, [resetsAt]: [...done, remind.key] } }
     const wrote = await $.store.set(m.storeKey, h, { ifVersion: held.version })
     if (wrote && !wrote.isSet) continue
     // Only the session whose write landed shows the reminder.
-    if (remind) $.ui.toast(remind.text)
-    const shown = { view: v, chart: chart(h, resetsAt, m.span) }
+    if (remind && (reminders === 'message' || reminders === 'both')) $.ui.toast(remind.text)
+    const shown: UsageShown = { view: v, chart: chart(h, resetsAt, m.span), band: bandPanel(h, v, m.span) }
     if (m.kind === 'five_hour') await update($, usageFive, () => shown)
     else await update($, usage, () => shown)
+    if (remind && (reminders === 'graph' || reminders === 'both')) await showUsageGraph($)
     return
   }
 }
 
 /** Logs every window the limits report: the week always, the 5-hour window only on plans that have one. */
 export async function takeUsage($: EngineInterface, limits: readonly SessionRateLimit[]): Promise<void> {
-  const wantsReminders = (await read($, settings)).usage.reminders
+  const reminders = (await read($, settings)).usage.reminders
   for (const m of METERS) {
     const limit = limits.find(l => l.kind === m.kind)
-    if (limit) await logWindow($, m, limit, wantsReminders)
+    if (limit) await logWindow($, m, limit, reminders)
   }
 }
 /** Reads the limits once, as at a session's start. */

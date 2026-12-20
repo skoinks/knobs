@@ -5,7 +5,7 @@ import type { Alerts } from '../types'
 import { DEFAULTS } from './readable'
 
 // Each file that reads a value declares its atom; register.tsx declares the same settings.
-const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-15' })
+const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-16' })
 
 export type AlertKind = 'done' | 'input' | 'agent' | 'failed'
 

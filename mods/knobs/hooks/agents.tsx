@@ -6,11 +6,12 @@ import { buildGraph, clip, summary } from './graph'
 import { alert } from './alerts'
 import { findBar } from './find'
 import { stampsAfterTurn } from './messages'
+import { usageRow } from './usageband'
 import { DEFAULTS } from './readable'
 
 // Bump a shape when its type changes: the older value is then dropped.
 // Each file that reads a value declares its atom; register.tsx declares the same settings.
-const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-15' })
+const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-16' })
 const agents = atom({ plugin: 'knobs', key: 'agents' } as const, [] as AgentRow[], { shape: 'agents-1' })
 // Written on a timer while an agent runs, so the band redraws its timers.
 const tick = atom({ plugin: 'knobs', key: 'tick' } as const, 0)
@@ -195,16 +196,18 @@ export function registerAgents(on: Parameters<Register>[0]): void {
     return next(e)
   })
 
-  // The band above the message box: the find bar while it is open, then the graph.
+  // The band above the message box: the find bar while it is open, the usage graph while shown, then the agents.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const bar = await findBar($, e)
+    const usage = await usageRow($, e)
     const graph = await graphRow($, e)
-    if (!bar && !graph) return next(e)
+    if (!bar && !usage && !graph) return next(e)
     const { Box } = $.ui.resolve(e)
     return (
       <Box flexDirection="column" gap={1}>
         {bar ?? null}
+        {usage ?? null}
         {graph ?? null}
       </Box>
     )

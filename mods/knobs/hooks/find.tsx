@@ -4,6 +4,7 @@ import type { EngineInterface, Register, RenderElement, RenderInput } from 'clau
 import type { FindState } from '../types'
 import { openKnobs } from './pane'
 import { findMatches, rowsFor } from './search'
+import { hasUsage, hideUsageGraph, isUsageGraphShown, showUsageGraph } from './usageband'
 import type { FindMessage, Match } from './search'
 
 
@@ -132,9 +133,11 @@ export function registerFind(on: Parameters<Register>[0]): void {
     return { text: 'Find is open above the message box.' }
   })
 
-  // The right-click menu: find in this session, or find the selected text.
-  on('ui.render', { component: 'ContextMenu' }, ($, e) => {
+  // The right-click menu: find in this session or the selected text, the usage graph, and the settings.
+  on('ui.render', { component: 'ContextMenu' }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
+    const usage = await hasUsage($)
+    const usageShown = usage && (await isUsageGraphShown($))
     const selected = e.props.selection?.text.replace(/\s+/g, ' ').trim().slice(0, 200)
     return (
       <Box flexDirection="column">
@@ -147,6 +150,11 @@ export function registerFind(on: Parameters<Register>[0]): void {
             Find in session
           </Button>
         )}
+        {usage ? (
+          <Button key="knobs-usage" onPress={() => (usageShown ? hideUsageGraph($) : showUsageGraph($))}>
+            {usageShown ? 'Hide usage graph' : 'Usage graph'}
+          </Button>
+        ) : null}
         <Button key="knobs-settings" onPress={() => openKnobs($)}>
           Knobs settings
         </Button>

@@ -7,7 +7,7 @@ import { DEFAULTS, stampLook } from './readable'
 import { addLine, cap, endsReply, formatTime, formatTokens, newReplies, replyFiles, replyTokens, subscript, textKey } from './stamps'
 
 // Each file that reads a value declares its atom; register.tsx declares the same settings.
-const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-15' })
+const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-16' })
 // One per row, bumped when that row's time turns up after it was drawn without one, so only it redraws.
 const found = atom({ plugin: 'knobs', key: 'stampFound' } as const, 0)
 // Replies whose folded code is shown in full, by row.

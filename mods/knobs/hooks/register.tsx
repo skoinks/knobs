@@ -12,15 +12,13 @@ import { DEFAULTS, buildTheme, withDefaults } from './readable'
 import { registerToolRows } from './toolhooks'
 import { describe, describeFive } from './usage'
 import { registerUsage, sampleUsage } from './usagehooks'
-import type { UsageView } from '../types'
+import type { UsageShown } from '../types'
 
 // Each file that reads settings declares this atom; bump the shape in all of them when KnobSettings changes.
-const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-15' })
+const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-16' })
 const nextSound = atom({ plugin: 'knobs', key: 'nextSound' } as const, 0)
-const usage = atom({ plugin: 'knobs', key: 'usage' } as const, null as { view: UsageView; chart: string } | null, { shape: 'usage-2' })
-const usageFive = atom({ plugin: 'knobs', key: 'usageFive' } as const, null as { view: UsageView; chart: string } | null, {
-  shape: 'usage-2',
-})
+const usage = atom({ plugin: 'knobs', key: 'usage' } as const, null as UsageShown | null, { shape: 'usage-3' })
+const usageFive = atom({ plugin: 'knobs', key: 'usageFive' } as const, null as UsageShown | null, { shape: 'usage-3' })
 
 const STORE_KEY = 'settings'
 
@@ -359,9 +357,26 @@ const PAGE: { head: string; note: string; groups: Group[]; info?: 'usage' }[] = 
   },
   {
     head: 'Usage',
-    note: 'Your weekly usage, and 5-hour usage on plans with that limit, against an even pace and your usual window.',
+    note: 'Your weekly usage, and 5-hour usage on plans with that limit, against an even pace and your usual window. Right-click the chat for Usage graph to show it above the message box.',
     info: 'usage',
-    groups: [{ rows: [{ section: 'usage', key: 'reminders', label: 'Reminders', options: ON_OFF }] }],
+    groups: [
+      {
+        rows: [
+          {
+            section: 'usage',
+            key: 'reminders',
+            label: 'Reminders',
+            options: opts(['both', 'Message and graph'], ['message', 'Message'], ['graph', 'Graph'], ['off', 'Off']),
+          },
+          {
+            section: 'usage',
+            key: 'graphFor',
+            label: 'Graph shown for',
+            options: opts(['5', '5 seconds'], ['10', '10 seconds'], ['15', '15 seconds'], ['30', '30 seconds'], ['always', 'Until hidden']),
+          },
+        ],
+      },
+    ],
   },
   {
     head: 'Export',

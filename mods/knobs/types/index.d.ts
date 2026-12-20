@@ -57,12 +57,21 @@ export type Alerts = {
   when: 'all' | 'turns' | 'input'
 }
 
+/** reminders: what a reminder shows; graphFor: seconds the usage graph stays above the message box. */
+export type UsageSettings = {
+  reminders: 'off' | 'message' | 'graph' | 'both'
+  graphFor: '5' | '10' | '15' | '30' | 'always'
+}
+
+/** A window's latest view, its pane chart and its band panel. */
+export type UsageShown = { view: UsageView; chart: string; band: string }
+
 export type KnobSettings = {
   graph: GraphSettings
   alerts: Alerts
   /** Where /knobs-export writes; empty is claude-exports in the project. */
   export: { folder: string }
-  usage: { reminders: boolean }
+  usage: UsageSettings
   readability: Readability
   colors: Colors
 }
@@ -142,8 +151,10 @@ declare module 'claude-code' {
       agents: Shaped<AgentRow[]>
       tick: number
       find: Shaped<FindState>
-      usage: Shaped<{ view: UsageView; chart: string } | null>
-      usageFive: Shaped<{ view: UsageView; chart: string } | null>
+      usage: Shaped<UsageShown | null>
+      usageFive: Shaped<UsageShown | null>
+      /** When the usage graph above the message box hides: 0 hidden, -1 until hidden by hand. */
+      usageBand: number
       stampFound: StateFamily<number>
       codeOpen: StateFamily<boolean>
       /** Which sound the pane's play button plays next. */

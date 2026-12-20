@@ -1,6 +1,6 @@
 import type { ThemeMessageRule, ThemeSetArgs, ThemeStyle } from 'claude-code'
 
-import type { Alerts, BoxStyle, Colors, KnobSettings, Readability } from '../types'
+import type { Alerts, BoxStyle, Colors, KnobSettings, Readability, UsageSettings } from '../types'
 import { oklch } from './color'
 import { paletteColors } from './palettes'
 
@@ -8,7 +8,7 @@ export const DEFAULTS: KnobSettings = {
   graph: { on: true, colors: 'standard' },
   alerts: { mode: 'on', set: 'taps', volume: '50', when: 'all' },
   export: { folder: '' },
-  usage: { reminders: true },
+  usage: { reminders: 'both', graphFor: '10' },
   readability: {
     size: 'app',
     spacing: 'comfortable',
@@ -103,6 +103,9 @@ export function withDefaults(stored: unknown): KnobSettings {
   if (alerts.mode === undefined && 'sound' in alerts) {
     alerts.mode = alerts.sound === true || alerts.sound === 'always' ? 'on' : alerts.sound === 'away' ? 'away' : 'off'
   }
+  // Reminders were an on/off switch.
+  const usage: Record<string, unknown> = { ...got.usage }
+  if (typeof usage.reminders === 'boolean') usage.reminders = usage.reminders ? 'both' : 'off'
   return {
     alerts: pickFrom(alerts as Partial<Alerts>, DEFAULTS.alerts, {
       mode: ['on', 'away', 'off'],
@@ -111,7 +114,10 @@ export function withDefaults(stored: unknown): KnobSettings {
       when: ['all', 'turns', 'input'],
     }),
     export: { folder: typeof got.export?.folder === 'string' ? got.export.folder.trim() : DEFAULTS.export.folder },
-    usage: pickFrom(got.usage ?? {}, DEFAULTS.usage, { reminders: [true, false] }),
+    usage: pickFrom(usage as Partial<UsageSettings>, DEFAULTS.usage, {
+      reminders: ['off', 'message', 'graph', 'both'],
+      graphFor: ['5', '10', '15', '30', 'always'],
+    }),
     graph: pickFrom(got.graph ?? {}, DEFAULTS.graph, {
       on: [true, false],
       colors: ['standard', 'soft', 'vivid', 'cool', 'warm', 'gray'],

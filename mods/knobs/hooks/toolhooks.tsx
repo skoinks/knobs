@@ -4,7 +4,7 @@ import type { Register } from 'claude-code'
 import { DEFAULTS, hidesCall, hidesGroup } from './readable'
 
 // Each file that reads a value declares its atom; register.tsx declares the same settings.
-const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-15' })
+const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-16' })
 
 /** Tool rows and folded runs drawn as nothing, as Tool rows > Show asks. */
 export function registerToolRows(on: Parameters<Register>[0]): void {

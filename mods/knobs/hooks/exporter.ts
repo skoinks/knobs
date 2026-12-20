@@ -6,7 +6,7 @@ import type { ExportMessage } from './markdown'
 import { DEFAULTS } from './readable'
 
 // Each file that reads a value declares its atom; register.tsx declares the same settings.
-const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-15' })
+const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-16' })
 
 const DEFAULT_FOLDER = 'claude-exports'
 

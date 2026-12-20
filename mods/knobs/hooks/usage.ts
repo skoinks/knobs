@@ -130,18 +130,19 @@ export function describeFive(v: UsageView): string {
   return `${Math.round(v.pct)}% of the 5-hour limit used, ${leftText(v.minutesLeft)} left (${ref}).`
 }
 
-/** A small chart: this window's readings, your usual window and an even pace, as SVG. */
-export function chart(h: UsageHistory, resetsAt: string, span: Span = WEEK, width = 320, height = 90): string {
-  const pad = 6
-  const x = (f: number) => pad + f * (width - 2 * pad)
-  const y = (p: number) => height - pad - (Math.min(100, p) / 100) * (height - 2 * pad)
+type Area = { x: number; y: number; width: number; height: number }
+
+/** The chart's lines inside one area: day divisions, an even pace, your usual window and this window. */
+function chartParts(h: UsageHistory, resetsAt: string, span: Span, area: Area, pad: number): string[] {
+  const x = (f: number) => area.x + pad + f * (area.width - 2 * pad)
+  const y = (p: number) => area.y + area.height - pad - (Math.min(100, p) / 100) * (area.height - 2 * pad)
   const start = Date.parse(resetsAt) - span.ms
   const week = h.weeks.find(w => w.resetsAt === resetsAt)
   const past = h.weeks.filter(w => Date.parse(w.resetsAt) < Date.parse(resetsAt))
   const parts: string[] = []
   for (let d = 1; d < span.units; d++) {
     const at = x(d / span.units)
-    parts.push(`<line x1="${at}" y1="${pad}" x2="${at}" y2="${height - pad}" stroke="#8a8a8a" stroke-opacity="0.15"/>`)
+    parts.push(`<line x1="${at}" y1="${area.y + pad}" x2="${at}" y2="${area.y + area.height - pad}" stroke="#8a8a8a" stroke-opacity="0.15"/>`)
   }
   parts.push(`<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(100)}" stroke="#8a8a8a" stroke-opacity="0.5" stroke-dasharray="3 3"/>`)
   if (past.length) {
@@ -158,5 +159,42 @@ export function chart(h: UsageHistory, resetsAt: string, span: Span = WEEK, widt
     const lastPt = pts.at(-1)!.split(',')
     parts.push(`<circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="3.5" fill="#5b8fd1"/>`)
   }
+  return parts
+}
+
+/** A small chart: this window's readings, your usual window and an even pace, as SVG. */
+export function chart(h: UsageHistory, resetsAt: string, span: Span = WEEK, width = 320, height = 90): string {
+  const parts = chartParts(h, resetsAt, span, { x: 0, y: 0, width, height }, 6)
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`
+}
+
+export const BAND_PANEL = { width: 260, height: 58, gap: 28 }
+
+/** The short heading over a band chart: name, percentage, where the window is, and the pace to compare with. */
+export function bandHeading(v: UsageView, span: Span): { name: string; pct: string; rest: string } {
+  const where = span === WEEK ? `day ${v.day} of 7` : `${leftText(v.minutesLeft)} left`
+  const ref = v.usual !== undefined ? `usual ${v.usual}%` : `even ${v.even}%`
+  return { name: span === WEEK ? 'Weekly' : '5-hour', pct: `${Math.round(v.pct)}%`, rest: `${where} \u00b7 ${ref}` }
+}
+
+/** One window's panel for the band above the message box: a heading line and the chart under it. */
+export function bandPanel(h: UsageHistory, v: UsageView, span: Span): string {
+  const { width, height } = BAND_PANEL
+  const head = bandHeading(v, span)
+  const text =
+    `<text x="2" y="11" font-size="11" fill="#8a8a8a">${head.name} ` +
+    `<tspan fill="#5b8fd1" font-weight="600">${head.pct}</tspan> \u00b7 ${head.rest}</text>`
+  return [text, ...chartParts(h, v.resetsAt, span, { x: 0, y: 14, width, height: height - 14 }, 3)].join('')
+}
+
+/** The band's picture: each window's panel side by side. */
+export function bandChart(panels: readonly string[]): { source: string; width: number; height: number } {
+  const { width, height, gap } = BAND_PANEL
+  const total = panels.length * width + Math.max(0, panels.length - 1) * gap
+  const body = panels.map((p, i) => `<g transform="translate(${i * (width + gap)},0)">${p}</g>`).join('')
+  return {
+    source: `<svg xmlns="http://www.w3.org/2000/svg" width="${total}" height="${height}" viewBox="0 0 ${total} ${height}" font-family="sans-serif">${body}</svg>`,
+    width: total,
+    height,
+  }
 }
