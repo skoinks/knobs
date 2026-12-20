@@ -5,6 +5,7 @@ import type { FindState } from '../types'
 import { openKnobs } from './pane'
 import { findMatches, rowsFor } from './search'
 import { hasUsage, hideUsageGraph, isUsageGraphShown, showUsageGraph } from './usageband'
+import { sampleUsage } from './usagehooks'
 import type { FindMessage, Match } from './search'
 
 
@@ -151,7 +152,7 @@ export function registerFind(on: Parameters<Register>[0]): void {
           </Button>
         )}
         {usage ? (
-          <Button key="knobs-usage" onPress={() => (usageShown ? hideUsageGraph($) : showUsageGraph($))}>
+          <Button key="knobs-usage" onPress={async () => (usageShown ? hideUsageGraph($) : (await sampleUsage($), showUsageGraph($)))}>
             {usageShown ? 'Hide usage graph' : 'Usage graph'}
           </Button>
         ) : null}
