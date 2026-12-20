@@ -48,12 +48,9 @@ test('a measure logs the week, shows it in /knobs and reminds once', async ($, o
   mock.clock(on, { now: Date.parse(RESET) - 10 * 60 * 60 * 1000 })
   const stored = new Map<string, unknown>()
   const toasts: string[] = []
-  let version = 0
-  // Only versioned reads are made here: the test kit hands the answer's value back as { value, version }.
-  on('store.get', (_, e) => ({ value: { value: stored.get(e.key), version } as never }))
+  on('store.get', (_, e) => ({ value: stored.get(e.key) as never }))
   on('store.set', (_, e) => {
     stored.set(e.key, e.value)
-    version++
     return { value: undefined as never }
   })
   on('ui.toast', (_, e) => {
@@ -87,7 +84,7 @@ test('a measure logs the week, shows it in /knobs and reminds once', async ($, o
 test('without a 5-hour limit reported, no 5-hour meter shows', async ($, on) => {
   mock.clock(on, { now: Date.parse(RESET) - 10 * 60 * 60 * 1000 })
   const stored = new Map<string, unknown>()
-  on('store.get', (_, e) => ({ value: { value: stored.get(e.key), version: 0 } as never }))
+  on('store.get', (_, e) => ({ value: stored.get(e.key) as never }))
   on('store.set', (_, e) => {
     stored.set(e.key, e.value)
     return { value: undefined as never }
@@ -121,4 +118,25 @@ test('a 5-hour window reminds only when well ahead of pace', async () => {
 test('a reset time that drifts by seconds keys the same window', async () => {
   expect(windowKey('2026-12-21T12:00:01.500Z')).toBe(windowKey('2026-12-21T11:59:58.000Z'))
   expect(windowKey('2026-12-21T12:00:00.000Z')).toBe('2026-12-21T12:00:00.000Z')
+})
+
+test('a measure adds to the stored history and never replaces it', async ($, on) => {
+  mock.clock(on, { now: START + 3 * DAY })
+  const stored = new Map<string, unknown>([['usage', pastWeek()]])
+  on('store.get', (_, e) => ({ value: stored.get(e.key) as never }))
+  on('store.set', (_, e) => {
+    stored.set(e.key, e.value)
+    return { value: undefined as never }
+  })
+  on('ui.toast', () => ({ value: undefined as never }))
+  on('session.measure', () => ({ changed: ['rateLimits'] }) as never)
+  await $.session.measure({ context: {}, rateLimits: [{ kind: 'seven_day', percentUsed: 30, resetsAt: RESET }], changed: ['rateLimits'] } as never)
+  const weeks = (stored.get('usage') as { weeks: { resetsAt: string; readings: unknown[] }[] }).weeks
+  expect(weeks.map(w => w.resetsAt)).toEqual([LAST_RESET, RESET])
+  expect(weeks[0]!.readings).toHaveLength(8)
+
+  // A stored value in some other shape is left alone.
+  stored.set('usage', { something: 'else' })
+  await $.session.measure({ context: {}, rateLimits: [{ kind: 'seven_day', percentUsed: 31, resetsAt: RESET }], changed: ['rateLimits'] } as never)
+  expect(stored.get('usage')).toEqual({ something: 'else' })
 })

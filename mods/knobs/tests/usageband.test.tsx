@@ -28,7 +28,7 @@ type Body = Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>
 type On = Parameters<Body>[1]
 type $ = Parameters<Body>[0]
 
-/** Starts the session with these stored settings; the usage store answers versioned reads as the kit does. */
+/** Starts the session with these stored settings. */
 async function start($: $, on: On, usage: object = {}) {
   const stored = new Map<string, unknown>([['settings', { usage }]])
   on('ui.render', ($, e) => {
@@ -36,7 +36,7 @@ async function start($: $, on: On, usage: object = {}) {
     return <Text>engine</Text>
   })
   on('store.get', (_, e) =>
-    e.key === 'settings' ? { value: stored.get('settings') as never } : { value: { value: stored.get(e.key), version: 0 } as never },
+    ({ value: stored.get(e.key) as never }),
   )
   on('store.set', (_, e) => {
     stored.set(e.key, e.value)

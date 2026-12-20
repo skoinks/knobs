@@ -17,9 +17,6 @@ function history(stored: unknown): UsageHistory {
   return Array.isArray(h?.weeks) && h?.reminded && typeof h.reminded === 'object' ? (h as UsageHistory) : EMPTY
 }
 
-// Sessions share the history: each write lands only on the version it read, and tries again on a miss.
-const TRIES = 4
-
 type Meter = {
   kind: string
   storeKey: string
@@ -37,24 +34,25 @@ async function logWindow($: EngineInterface, m: Meter, limit: SessionRateLimit, 
   if (!limit.resetsAt) return
   const resetsAt = windowKey(limit.resetsAt)
   const now = await $.clock.now()
-  for (let i = 0; i < TRIES; i++) {
-    const held = await $.store.get(m.storeKey, { isVersioned: true })
-    let h = record(history(held.value), now, limit.percentUsed, resetsAt, m.span)
-    const v = view(h, now, limit.percentUsed, resetsAt, m.span)
-    const reminder = reminders !== 'off' ? m.remind(v) : undefined
-    const done = h.reminded[resetsAt] ?? []
-    const remind = reminder && !done.includes(reminder.key) ? reminder : undefined
-    if (remind) h = { ...h, reminded: { ...h.reminded, [resetsAt]: [...done, remind.key] } }
-    const wrote = await $.store.set(m.storeKey, h, { ifVersion: held.version })
-    if (wrote && !wrote.isSet) continue
-    // Only the session whose write landed shows the reminder.
-    if (remind && (reminders === 'message' || reminders === 'both')) $.ui.toast(remind.text)
-    const shown: UsageShown = { view: v, chart: chart(h, resetsAt, m.span), series: series(h, resetsAt, m.span), isWeek: m.span === WEEK }
-    if (m.kind === 'five_hour') await update($, usageFive, () => shown)
-    else await update($, usage, () => shown)
-    if (remind && (reminders === 'graph' || reminders === 'both')) await showUsageGraph($)
+  // Plain reads: a versioned read has come back empty for a stored key, and the write then replaced
+  // the history. Two sessions writing at once can lose one reading, which the next one makes up.
+  const stored = await $.store.get(m.storeKey)
+  if (stored !== undefined && history(stored) === EMPTY) {
+    $.ui.log(`knobs: stored ${m.storeKey} history is not in the expected shape; left as it is`)
     return
   }
+  let h = record(history(stored), now, limit.percentUsed, resetsAt, m.span)
+  const v = view(h, now, limit.percentUsed, resetsAt, m.span)
+  const reminder = reminders !== 'off' ? m.remind(v) : undefined
+  const done = h.reminded[resetsAt] ?? []
+  const remind = reminder && !done.includes(reminder.key) ? reminder : undefined
+  if (remind) h = { ...h, reminded: { ...h.reminded, [resetsAt]: [...done, remind.key] } }
+  await $.store.set(m.storeKey, h)
+  if (remind && (reminders === 'message' || reminders === 'both')) $.ui.toast(remind.text)
+  const shown: UsageShown = { view: v, chart: chart(h, resetsAt, m.span), series: series(h, resetsAt, m.span), isWeek: m.span === WEEK }
+  if (m.kind === 'five_hour') await update($, usageFive, () => shown)
+  else await update($, usage, () => shown)
+  if (remind && (reminders === 'graph' || reminders === 'both')) await showUsageGraph($)
 }
 
 /** Logs every window the limits report: the week always, the 5-hour window only on plans that have one. */
