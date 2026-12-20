@@ -7,8 +7,8 @@ import { bandChart, describe, describeFive } from './usage'
 
 // Each file that reads a value declares its atom; register.tsx and usagehooks.ts declare the same ones.
 const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-16' })
-const usage = atom({ plugin: 'knobs', key: 'usage' } as const, null as UsageShown | null, { shape: 'usage-3' })
-const usageFive = atom({ plugin: 'knobs', key: 'usageFive' } as const, null as UsageShown | null, { shape: 'usage-3' })
+const usage = atom({ plugin: 'knobs', key: 'usage' } as const, null as UsageShown | null, { shape: 'usage-4' })
+const usageFive = atom({ plugin: 'knobs', key: 'usageFive' } as const, null as UsageShown | null, { shape: 'usage-4' })
 const usageBand = atom({ plugin: 'knobs', key: 'usageBand' } as const, 0)
 
 const PINNED = -1
@@ -59,7 +59,8 @@ export async function usageRow($: EngineInterface, e: RenderInput<'AbovePrompt'>
   // The terminal's table names Svg but draws it as nothing.
   const Svg = e.surface !== 'terminal' && 'Svg' in table ? table.Svg : undefined
   if (!Svg) return <Text key="usage" dimColor>{alt}</Text>
-  const pic = bandChart(five ? [week.band, five.band] : [week.band])
+  const width = Math.max(360, Math.min(1400, e.props.bodyColumns * 8))
+  const pic = bandChart(five ? [week, five] : [week], width)
   return (
     <Box key="usage">
       <Svg source={pic.source} alt={alt} width={pic.width} height={pic.height} />

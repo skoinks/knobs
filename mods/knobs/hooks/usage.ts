@@ -1,6 +1,6 @@
 // Pure: usage history and pace for the weekly and 5-hour windows. No `$`, so tests call it directly.
 
-import type { UsageHistory, UsageView, UsageWeek } from '../types'
+import type { Series, UsageHistory, UsageView, UsageWeek } from '../types'
 
 const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
@@ -132,69 +132,80 @@ export function describeFive(v: UsageView): string {
 
 type Area = { x: number; y: number; width: number; height: number }
 
-/** The chart's lines inside one area: day divisions, an even pace, your usual window and this window. */
-function chartParts(h: UsageHistory, resetsAt: string, span: Span, area: Area, pad: number): string[] {
-  const x = (f: number) => area.x + pad + f * (area.width - 2 * pad)
-  const y = (p: number) => area.y + area.height - pad - (Math.min(100, p) / 100) * (area.height - 2 * pad)
+export function series(h: UsageHistory, resetsAt: string, span: Span = WEEK): Series {
   const start = Date.parse(resetsAt) - span.ms
   const week = h.weeks.find(w => w.resetsAt === resetsAt)
   const past = h.weeks.filter(w => Date.parse(w.resetsAt) < Date.parse(resetsAt))
+  const usual: [number, number][] = []
+  if (past.length) {
+    for (let i = 0; i <= 28; i++) {
+      const vals = past.map(w => pctAt(w, i / 28, span)).filter((v): v is number => v !== undefined)
+      if (vals.length) usual.push([i / 28, vals.reduce((a, b) => a + b, 0) / vals.length])
+    }
+  }
+  const current = (week?.readings ?? []).map((r): [number, number] => [(r.t - start) / span.ms, r.pct])
+  return { units: span.units, current, usual }
+}
+
+/** The chart's lines inside one area: divisions, an even pace, your usual window and this window. */
+function drawSeries(s: Series, area: Area, pad: number): string[] {
+  const x = (f: number) => area.x + pad + f * (area.width - 2 * pad)
+  const y = (p: number) => area.y + area.height - pad - (Math.min(100, p) / 100) * (area.height - 2 * pad)
+  const pts = (line: [number, number][]) => line.map(([f, p]) => `${x(f).toFixed(1)},${y(p).toFixed(1)}`)
   const parts: string[] = []
-  for (let d = 1; d < span.units; d++) {
-    const at = x(d / span.units)
+  for (let d = 1; d < s.units; d++) {
+    const at = x(d / s.units).toFixed(1)
     parts.push(`<line x1="${at}" y1="${area.y + pad}" x2="${at}" y2="${area.y + area.height - pad}" stroke="#8a8a8a" stroke-opacity="0.15"/>`)
   }
   parts.push(`<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(100)}" stroke="#8a8a8a" stroke-opacity="0.5" stroke-dasharray="3 3"/>`)
-  if (past.length) {
-    const pts: string[] = []
-    for (let i = 0; i <= 28; i++) {
-      const vals = past.map(w => pctAt(w, i / 28, span)).filter((v): v is number => v !== undefined)
-      if (vals.length) pts.push(`${x(i / 28).toFixed(1)},${y(vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1)}`)
-    }
-    if (pts.length > 1) parts.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="#8a8a8a" stroke-width="2"/>`)
-  }
-  if (week?.readings.length) {
-    const pts = week.readings.map(r => `${x((r.t - start) / span.ms).toFixed(1)},${y(r.pct).toFixed(1)}`)
-    parts.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="#5b8fd1" stroke-width="2.5"/>`)
-    const lastPt = pts.at(-1)!.split(',')
-    parts.push(`<circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="3.5" fill="#5b8fd1"/>`)
+  if (s.usual.length > 1) parts.push(`<polyline points="${pts(s.usual).join(' ')}" fill="none" stroke="#8a8a8a" stroke-width="2"/>`)
+  if (s.current.length) {
+    const line = pts(s.current)
+    parts.push(`<polyline points="${line.join(' ')}" fill="none" stroke="#5b8fd1" stroke-width="2.5"/>`)
+    const [cx, cy] = line.at(-1)!.split(',')
+    parts.push(`<circle cx="${cx}" cy="${cy}" r="3.5" fill="#5b8fd1"/>`)
   }
   return parts
 }
 
 /** A small chart: this window's readings, your usual window and an even pace, as SVG. */
 export function chart(h: UsageHistory, resetsAt: string, span: Span = WEEK, width = 320, height = 90): string {
-  const parts = chartParts(h, resetsAt, span, { x: 0, y: 0, width, height }, 6)
+  const parts = drawSeries(series(h, resetsAt, span), { x: 0, y: 0, width, height }, 6)
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`
 }
 
-export const BAND_PANEL = { width: 260, height: 58, gap: 28 }
+/** The band's sizes: its height, the heading column left of each chart, and the gap between windows. */
+export const BAND = { height: 34, label: 150, gap: 28 }
 
-/** The short heading over a band chart: name, percentage, where the window is, and the pace to compare with. */
-export function bandHeading(v: UsageView, span: Span): { name: string; pct: string; rest: string } {
-  const where = span === WEEK ? `day ${v.day} of 7` : `${leftText(v.minutesLeft)} left`
+/** One window as the band draws it. */
+export type BandWindow = { view: UsageView; series: Series; isWeek: boolean }
+
+/** The heading beside a band chart: name and percentage, then where the window is and the pace to compare with. */
+export function bandHeading(w: BandWindow): { name: string; pct: string; rest: string } {
+  const v = w.view
+  const where = w.isWeek ? `day ${v.day} of 7` : `${leftText(v.minutesLeft)} left`
   const ref = v.usual !== undefined ? `usual ${v.usual}%` : `even ${v.even}%`
-  return { name: span === WEEK ? 'Weekly' : '5-hour', pct: `${Math.round(v.pct)}%`, rest: `${where} \u00b7 ${ref}` }
+  return { name: w.isWeek ? 'Weekly' : '5-hour', pct: `${Math.round(v.pct)}%`, rest: `${where} \u00b7 ${ref}` }
 }
 
-/** One window's panel for the band above the message box: a heading line and the chart under it. */
-export function bandPanel(h: UsageHistory, v: UsageView, span: Span): string {
-  const { width, height } = BAND_PANEL
-  const head = bandHeading(v, span)
-  const text =
-    `<text x="2" y="11" font-size="11" fill="#8a8a8a">${head.name} ` +
-    `<tspan fill="#5b8fd1" font-weight="600">${head.pct}</tspan> \u00b7 ${head.rest}</text>`
-  return [text, ...chartParts(h, v.resetsAt, span, { x: 0, y: 14, width, height: height - 14 }, 3)].join('')
-}
-
-/** The band's picture: each window's panel side by side. */
-export function bandChart(panels: readonly string[]): { source: string; width: number; height: number } {
-  const { width, height, gap } = BAND_PANEL
-  const total = panels.length * width + Math.max(0, panels.length - 1) * gap
-  const body = panels.map((p, i) => `<g transform="translate(${i * (width + gap)},0)">${p}</g>`).join('')
+/** The band's picture, `width` wide: each window side by side, its heading left of its chart. */
+export function bandChart(windows: readonly BandWindow[], width: number): { source: string; width: number; height: number } {
+  const { height, label, gap } = BAND
+  const each = (width - gap * Math.max(0, windows.length - 1)) / Math.max(1, windows.length)
+  const body = windows.map((w, i) => {
+    const head = bandHeading(w)
+    const left = i * (each + gap)
+    return (
+      `<g transform="translate(${left.toFixed(1)},0)">` +
+      `<text x="2" y="14" font-size="12" fill="#8a8a8a">${head.name} <tspan fill="#5b8fd1" font-weight="600">${head.pct}</tspan></text>` +
+      `<text x="2" y="29" font-size="11" fill="#8a8a8a" fill-opacity="0.8">${head.rest}</text>` +
+      drawSeries(w.series, { x: label, y: 0, width: Math.max(40, each - label), height }, 3).join('') +
+      `</g>`
+    )
+  })
   return {
-    source: `<svg xmlns="http://www.w3.org/2000/svg" width="${total}" height="${height}" viewBox="0 0 ${total} ${height}" font-family="sans-serif">${body}</svg>`,
-    width: total,
+    source: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="sans-serif">${body.join('')}</svg>`,
+    width,
     height,
   }
 }

@@ -3,14 +3,14 @@ import type { EngineInterface, Register, SessionRateLimit } from 'claude-code'
 
 import type { UsageHistory, UsageSettings, UsageShown, UsageView } from '../types'
 import { DEFAULTS } from './readable'
-import { EMPTY, FIVE_HOURS, WEEK, bandPanel, chart, fiveReminderFor, record, reminderFor, view, windowKey } from './usage'
+import { EMPTY, FIVE_HOURS, WEEK, chart, fiveReminderFor, record, reminderFor, series, view, windowKey } from './usage'
 import { showUsageGraph } from './usageband'
 import type { Reminder, Span } from './usage'
 
 // Each file that reads a value declares its atom; register.tsx declares the same ones.
 const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-16' })
-const usage = atom({ plugin: 'knobs', key: 'usage' } as const, null as UsageShown | null, { shape: 'usage-3' })
-const usageFive = atom({ plugin: 'knobs', key: 'usageFive' } as const, null as UsageShown | null, { shape: 'usage-3' })
+const usage = atom({ plugin: 'knobs', key: 'usage' } as const, null as UsageShown | null, { shape: 'usage-4' })
+const usageFive = atom({ plugin: 'knobs', key: 'usageFive' } as const, null as UsageShown | null, { shape: 'usage-4' })
 
 function history(stored: unknown): UsageHistory {
   const h = stored as Partial<UsageHistory> | undefined
@@ -49,7 +49,7 @@ async function logWindow($: EngineInterface, m: Meter, limit: SessionRateLimit, 
     if (wrote && !wrote.isSet) continue
     // Only the session whose write landed shows the reminder.
     if (remind && (reminders === 'message' || reminders === 'both')) $.ui.toast(remind.text)
-    const shown: UsageShown = { view: v, chart: chart(h, resetsAt, m.span), band: bandPanel(h, v, m.span) }
+    const shown: UsageShown = { view: v, chart: chart(h, resetsAt, m.span), series: series(h, resetsAt, m.span), isWeek: m.span === WEEK }
     if (m.kind === 'five_hour') await update($, usageFive, () => shown)
     else await update($, usage, () => shown)
     if (remind && (reminders === 'graph' || reminders === 'both')) await showUsageGraph($)

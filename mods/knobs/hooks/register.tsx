@@ -17,8 +17,8 @@ import type { UsageShown } from '../types'
 // Each file that reads settings declares this atom; bump the shape in all of them when KnobSettings changes.
 const settings = atom({ plugin: 'knobs', key: 'settings' } as const, DEFAULTS, { shape: 'settings-16' })
 const nextSound = atom({ plugin: 'knobs', key: 'nextSound' } as const, 0)
-const usage = atom({ plugin: 'knobs', key: 'usage' } as const, null as UsageShown | null, { shape: 'usage-3' })
-const usageFive = atom({ plugin: 'knobs', key: 'usageFive' } as const, null as UsageShown | null, { shape: 'usage-3' })
+const usage = atom({ plugin: 'knobs', key: 'usage' } as const, null as UsageShown | null, { shape: 'usage-4' })
+const usageFive = atom({ plugin: 'knobs', key: 'usageFive' } as const, null as UsageShown | null, { shape: 'usage-4' })
 
 const STORE_KEY = 'settings'
 

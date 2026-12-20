@@ -63,8 +63,11 @@ export type UsageSettings = {
   graphFor: '5' | '10' | '15' | '30' | 'always'
 }
 
-/** A window's latest view, its pane chart and its band panel. */
-export type UsageShown = { view: UsageView; chart: string; band: string }
+/** A window's lines as points of (fraction of the window, percent): this window and your usual one. */
+export type Series = { units: number; current: [number, number][]; usual: [number, number][] }
+
+/** A window's latest view, its pane chart, and its lines for the band to draw at its own width. */
+export type UsageShown = { view: UsageView; chart: string; series: Series; isWeek: boolean }
 
 export type KnobSettings = {
   graph: GraphSettings
