@@ -17,7 +17,7 @@ export const KINDS: { kind: AlertKind; name: string }[] = [
   { kind: 'failed', name: 'Failed' },
 ]
 
-// Synthesized tactile sounds (scripts/make_sounds.py), as PCM WAV.
+// Synthesized tactile sounds (scripts/make-sounds.mjs), as PCM WAV.
 // The subtle set (taps) sits in sounds/, the louder set (wood) in sounds/wood/.
 export function soundFor(a: Alerts, kind: AlertKind): string {
   return a.set === 'wood' ? `sounds/wood/${kind}.wav` : `sounds/${kind}.wav`

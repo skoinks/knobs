@@ -73,7 +73,7 @@ claude plugin validate mods/knobs
 claude plugin test mods/knobs
 ```
 
-`scripts/make_sounds.py` (Python with numpy and scipy) rebuilds the alert sounds in `mods/knobs/sounds/`.
+`node scripts/make-sounds.mjs` rebuilds the alert sounds in `mods/knobs/sounds/`. It needs only Node.
 
 ## License
 

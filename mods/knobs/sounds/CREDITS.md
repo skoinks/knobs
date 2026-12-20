@@ -1,6 +1,6 @@
 # Sounds
 
-The subtle set, the default, is synthesized by `scripts/make_sounds.py`: a few milliseconds of filtered noise with a damped body, unpitched, so they read as tactile feedback rather than notes. Run it again to remake every file.
+The subtle set, the default, is synthesized by `scripts/make-sounds.mjs`: a few milliseconds of filtered noise with a damped body, unpitched, so they read as tactile feedback rather than notes. Running it again makes every file anew: same recipe, fresh noise, so the taps come out slightly different from the shipped ones.
 
 | File | Sound | Plays when |
 |---|---|---|
