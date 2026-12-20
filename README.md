@@ -9,7 +9,7 @@ Quality-of-life settings for the Claude desktop app, in one mod opened with `/kn
 - **Timestamps** and **token counts** on messages.
 - **Subagent graph:** the session's subagents as a live branch graph above the message box.
 - **Alerts:** a soft sound when Claude finishes, fails, or needs your input, for when system notifications are muted. A subtle set and a more noticeable one.
-- **Usage:** your weekly limit against an even pace and your past weeks, with reminders.
+- **Usage:** your weekly limit against an even pace and your past weeks, with reminders. Right-click > Usage graph shows it above the message box.
 - **Find** (`/knobs-find`, or right-click > Find in session) and **export** (`/knobs-export`) for the session.
 
 ## Screenshots
