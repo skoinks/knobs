@@ -23,6 +23,8 @@ export const WEEK: Span = { name: 'weekly', ms: WEEK_MS, keep: 8, gap: HOUR, sla
 export const FIVE_HOURS: Span = { name: '5-hour', ms: 5 * HOUR, keep: 40, gap: 5 * MINUTE, slack: 30 * MINUTE, units: 5 }
 
 const READING_STEP = 1
+/** A fall this large inside one window is the limit being reset early. */
+const RESET_DROP = 5
 
 export const EMPTY: UsageHistory = { weeks: [], reminded: {} }
 
@@ -45,11 +47,17 @@ export function record(h: UsageHistory, now: number, pct: number, resetsAt: stri
   return { weeks: all.slice(-span.keep), reminded }
 }
 
-/** A window's percentage at a fraction of its way through, from its readings. */
+/** The readings up to an early reset of the limit, or all of them. */
+function beforeReset(readings: UsageWeek['readings']): UsageWeek['readings'] {
+  const at = readings.findIndex((r, i) => i > 0 && readings[i - 1]!.pct - r.pct >= RESET_DROP)
+  return at === -1 ? readings : readings.slice(0, at)
+}
+
+/** A past window's percentage at a fraction of its way through, from its readings before any early reset. */
 export function pctAt(week: UsageWeek, fraction: number, span: Span = WEEK): number | undefined {
   const start = Date.parse(week.resetsAt) - span.ms
   const at = start + fraction * span.ms
-  const r = week.readings
+  const r = beforeReset(week.readings)
   if (r.length === 0 || at < r[0]!.t - span.slack || at > r.at(-1)!.t + span.slack) return undefined
   if (at <= r[0]!.t) return r[0]!.pct
   for (let i = 1; i < r.length; i++) {

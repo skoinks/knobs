@@ -29,6 +29,16 @@ test('the usual pace comes from past weeks at the same point', async () => {
   expect(pctAt(h.weeks[0]!, 0.5)).toBe(35)
 })
 
+test('an early reset ends what a past week adds to the usual pace', async () => {
+  let h = EMPTY
+  for (const [d, pct] of [[0, 0], [2, 40], [4, 80], [4.1, 0], [6, 10]] as const) h = record(h, START - WEEK_MS + d * DAY, pct, LAST_RESET)
+  expect(pctAt(h.weeks[0]!, 3 / 7)).toBe(60)
+  expect(pctAt(h.weeks[0]!, 6 / 7)).toBeUndefined()
+  expect(view(h, START + 6 * DAY, 90, RESET).usual).toBeUndefined()
+  // The week the reset happens in still draws all its readings.
+  expect(chart(h, LAST_RESET).match(/<polyline[^>]*#5b8fd1/)![0].match(/,/g)).toHaveLength(5)
+})
+
 test('a reminder comes near the reset with much unused, or when well ahead of usual', async () => {
   const late = view(EMPTY, Date.parse(RESET) - 20 * 60 * 60 * 1000, 40, RESET)
   expect(reminderFor(late)?.key).toBe('under')
@@ -139,4 +149,38 @@ test('a measure adds to the stored history and never replaces it', async ($, on)
   stored.set('usage', { something: 'else' })
   await $.session.measure({ context: {}, rateLimits: [{ kind: 'seven_day', percentUsed: 31, resetsAt: RESET }], changed: ['rateLimits'] } as never)
   expect(stored.get('usage')).toEqual({ something: 'else' })
+})
+
+test('a session that starts with old figures shows the logged reading and logs nothing', async ($, on) => {
+  mock.clock(on, { now: START + 3 * DAY })
+  const logged = record(pastWeek(), START + 2.9 * DAY, 40, RESET)
+  const stored = new Map<string, unknown>([['usage', logged]])
+  const writes: string[] = []
+  on('store.get', (_, e) => ({ value: stored.get(e.key) as never }))
+  on('store.set', (_, e) => {
+    writes.push(e.key)
+    stored.set(e.key, e.value)
+    return { value: undefined as never }
+  })
+  on('ui.status', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined as never }))
+  on('theme.set', () => ({ value: { isDrawn: true, requestId: 't' } as never }))
+  on('command.register', () => ({ value: { command: 'knobs' } as never }))
+  on('agent.list', () => ({ value: [] as never }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.usage', () => ({ value: { rateLimits: [{ kind: 'seven_day', percentUsed: 12, resetsAt: RESET }] } as never }))
+  on('session.measure', () => ({ changed: ['context'] }) as never)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
+  await $.session.measure({ context: {}, rateLimits: [{ kind: 'seven_day', percentUsed: 12, resetsAt: RESET }], changed: ['context'] } as never)
+  expect(writes.filter(k => k === 'usage')).toEqual([])
+  expect(stored.get('usage')).toEqual(logged)
+  const ui = await $.ui.mount({
+    plugin: 'knobs',
+    component: 'Pane',
+    requestId: 'knobs',
+    surface: 'desktop',
+    props: { title: 'Knobs', isFocused: true, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
+  } as never)
+  expect((await ui.find({ type: 'Text', text: /weekly limit used/ }))?.text).toContain('40% of the weekly limit used')
+  await ui.unmount()
 })

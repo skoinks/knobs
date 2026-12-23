@@ -29,11 +29,18 @@ const METERS: Meter[] = [
   { kind: 'five_hour', storeKey: 'usageFive', span: FIVE_HOURS, remind: fiveReminderFor },
 ]
 
+async function show($: EngineInterface, m: Meter, h: UsageHistory, v: UsageView): Promise<void> {
+  const shown: UsageShown = { view: v, chart: chart(h, v.resetsAt, m.span), series: series(h, v.resetsAt, m.span), isWeek: m.span === WEEK }
+  if (m.kind === 'five_hour') await update($, usageFive, () => shown)
+  else await update($, usage, () => shown)
+}
+
 /** Logs one window, updates the pane's view, and reminds once per window when it calls for it. */
 async function logWindow($: EngineInterface, m: Meter, limit: SessionRateLimit, reminders: UsageSettings['reminders']): Promise<void> {
   if (!limit.resetsAt) return
   const resetsAt = windowKey(limit.resetsAt)
   const now = await $.clock.now()
+  if (Date.parse(resetsAt) <= now) return
   // Plain reads: a versioned read has come back empty for a stored key, and the write then replaced
   // the history. Two sessions writing at once can lose one reading, which the next one makes up.
   const stored = await $.store.get(m.storeKey)
@@ -49,9 +56,7 @@ async function logWindow($: EngineInterface, m: Meter, limit: SessionRateLimit, 
   if (remind) h = { ...h, reminded: { ...h.reminded, [resetsAt]: [...done, remind.key] } }
   await $.store.set(m.storeKey, h)
   if (remind && (reminders === 'message' || reminders === 'both')) $.ui.toast(remind.text)
-  const shown: UsageShown = { view: v, chart: chart(h, resetsAt, m.span), series: series(h, resetsAt, m.span), isWeek: m.span === WEEK }
-  if (m.kind === 'five_hour') await update($, usageFive, () => shown)
-  else await update($, usage, () => shown)
+  await show($, m, h, v)
   if (remind && (reminders === 'graph' || reminders === 'both')) await showUsageGraph($)
 }
 
@@ -63,10 +68,22 @@ export async function takeUsage($: EngineInterface, limits: readonly SessionRate
     if (limit) await logWindow($, m, limit, reminders)
   }
 }
-/** Reads the limits once, as at a session's start. */
+
+/**
+ * Shows the latest logged reading of each current window, from whichever session logged it.
+ * An idle session's own figures are as old as its last reply, so they only count where nothing is logged.
+ */
 export async function sampleUsage($: EngineInterface): Promise<void> {
   try {
-    await takeUsage($, (await $.session.usage()).rateLimits)
+    const now = await $.clock.now()
+    const missing: string[] = []
+    for (const m of METERS) {
+      const h = history(await $.store.get(m.storeKey))
+      const week = h.weeks.filter(w => Date.parse(w.resetsAt) > now && w.readings.length > 0).at(-1)
+      if (week) await show($, m, h, view(h, now, week.readings.at(-1)!.pct, week.resetsAt, m.span))
+      else missing.push(m.kind)
+    }
+    if (missing.length) await takeUsage($, (await $.session.usage()).rateLimits.filter(l => missing.includes(l.kind)))
   } catch {
     // Off a subscription there are no windows to read.
   }
@@ -75,8 +92,10 @@ export async function sampleUsage($: EngineInterface): Promise<void> {
 /** The usage meters: fed by every measure of the session. */
 export function registerUsage(on: Parameters<Register>[0]): void {
   on('session.measure', async ($, e, next) => {
-    if (e.changed.includes('rateLimits') || !(await read($, usage))) {
+    if (e.changed.includes('rateLimits')) {
       await takeUsage($, e.rateLimits).catch(error => $.ui.log(`knobs: usage not logged: ${String(error)}`))
+    } else if (!(await read($, usage))) {
+      await sampleUsage($)
     }
     return next(e)
   })
