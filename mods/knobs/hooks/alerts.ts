@@ -81,10 +81,22 @@ async function isAway($: EngineInterface): Promise<boolean> {
   }
 }
 
+/** Whether a program runs this session (`claude -p`, the Agent SDK) and no app or terminal draws it. */
+async function isUnattended($: EngineInterface): Promise<boolean> {
+  try {
+    if ((await $.session.surfaces()).length > 0) return false
+    // The app's own sessions can be undrawn too: only the SDK's label or a parent session marks a program's run.
+    const entry = await $.env.get('CLAUDE_CODE_ENTRYPOINT')
+    return entry?.startsWith('sdk') === true || (await $.env.get('CLAUDECODE')) !== undefined
+  } catch {
+    return false
+  }
+}
+
 /** Plays the sound for one event, as the settings ask. */
 export async function alert($: EngineInterface, kind: AlertKind): Promise<void> {
   const a = (await read($, settings)).alerts
-  if (!wants(a, kind) || a.mode === 'off') return
+  if (!wants(a, kind) || a.mode === 'off' || (await isUnattended($))) return
   const now = await $.clock.now()
   if (kind === 'input') {
     if (now - lastInput < GAP_MS) return

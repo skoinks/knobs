@@ -127,3 +127,26 @@ test('sounds off plays nothing', async ($, on) => {
   await clock.advance(10)
   expect(played).toHaveLength(0)
 })
+
+test('a run started by a program is silent, an undrawn app session is not', async ($, on) => {
+  let surfaces: string[] = []
+  let env: Record<string, string> = { CLAUDE_CODE_ENTRYPOINT: 'sdk-py' }
+  const { clock, played } = rig(on, undefined)
+  on('session.surfaces', () => ({ value: surfaces as never }))
+  on('env.get', (_, e) => ({ value: env[e.name] as never }))
+  await $.session.start({ cwd: '/', surface: null, isInteractive: false })
+  const finish = async (turnId: string) => {
+    await clock.advance(2000)
+    await $.turn.complete({ ...MAIN_DONE, turnId } as never)
+    await clock.advance(10)
+    return played.length
+  }
+  expect(await finish('m1')).toBe(0)
+  env = { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop', CLAUDECODE: '1' }
+  expect(await finish('m2')).toBe(0)
+  env = { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }
+  expect(await finish('m3')).toBe(1)
+  surfaces = ['desktop']
+  env = { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop', CLAUDECODE: '1' }
+  expect(await finish('m4')).toBe(2)
+})
