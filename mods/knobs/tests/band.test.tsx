@@ -25,6 +25,7 @@ test('a spawned agent shows in the band until its run ends', async ($, on) => {
   const clock = mock.clock(on, { now: 1000 })
   on('ui.status', () => ({ value: undefined }))
   on('agent.spawn', () => ({ model: 'claude-haiku-5-5', agentId: 'a1' }))
+  on('agent.list', () => ({ value: [{ id: 'a1', kind: 'local_agent', status: 'running', taskStatus: 'running' }] as never }))
   on('tool.call', () => ({ result: {} }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
 
@@ -96,4 +97,30 @@ test('agents running before the mod loaded are adopted', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
   expect(await title(ui)).toContain('1 running')
   await ui.unmount()
+})
+
+test('a finished agent held by a background command is not running', async ($, on) => {
+  const clock = mock.clock(on, { now: 50000 })
+  on('ui.status', () => ({ value: undefined }))
+  on('store.get', () => ({ value: undefined as never }))
+  on('theme.set', () => ({ value: { isDrawn: true, requestId: 't' } as never }))
+  on('command.register', () => ({ value: { command: 'knobs' } as never }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  const agent = (id: string, taskStatus: string) => ({
+    id, description: id, type: 'general-purpose', status: 'waiting', kind: 'local_agent', taskStatus, label: id, startTime: 1000, tokenCount: 0,
+  })
+  let list = [agent('held', 'completed'), agent('busy', 'running')]
+  on('agent.list', () => ({ value: list as never }))
+
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as never)
+  const adopted = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  expect(await title(adopted)).toContain('1 running, 0 done')
+  await adopted.unmount()
+
+  // It ends with no event: the next tick notices.
+  list = [agent('held', 'completed'), agent('busy', 'completed')]
+  await clock.advance(6000)
+  const ended = await $.ui.mount({ ...BAND, surface: 'desktop' } as never)
+  expect(await title(ended)).toContain('0 running, 1 done')
+  await ended.unmount()
 })

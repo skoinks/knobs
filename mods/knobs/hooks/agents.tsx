@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderElement, RenderInput, Timer } from 'claude-code'
+import type { AgentInfo, EngineInterface, Register, RenderElement, RenderInput, Timer } from 'claude-code'
 
 import type { AgentRow, AgentStatus } from '../types'
 import { buildGraph, clip, summary } from './graph'
@@ -42,12 +42,20 @@ function patch(list: AgentRow[], id: string, fn: (row: AgentRow) => AgentRow): A
 
 let ticker: Timer | undefined
 
+async function tickOnce($: EngineInterface) {
+  const list = await read($, agents)
+  const { byId } = await engineAgents($).catch(() => ({ byId: undefined }))
+  // A run can end without an event, such as a stop once its turn is over.
+  if (byId && list.some(row => row.status === 'running' && !isLive(byId.get(row.id)))) await sync($)
+  else await update($, tick, n => n + 1)
+}
+
 async function refresh($: EngineInterface) {
   const list = await read($, agents)
   const running = list.filter(r => r.status === 'running').length
   if (running > 0 && !ticker) {
     ticker = $.clock.every(TICK_MS, () => {
-      void update($, tick, n => n + 1)
+      void tickOnce($)
     })
   } else if (running === 0 && ticker) {
     ticker.cancel()
@@ -56,21 +64,31 @@ async function refresh($: EngineInterface) {
   }
 }
 
-const LIVE = new Set(['pending', 'running', 'waiting'])
+// taskStatus, not status: a finished agent whose background command is still open has status 'waiting'.
+const isLive = (a: AgentInfo | undefined): boolean => a?.taskStatus === 'pending' || a?.taskStatus === 'running'
+
+function goneStatus(a: AgentInfo | undefined): AgentStatus {
+  return a?.taskStatus === 'completed' || a?.taskStatus === 'failed' ? a.taskStatus : 'stopped'
+}
+
+async function engineAgents($: EngineInterface) {
+  const all = (await $.agent.list()).filter(a => a.kind === 'local_agent')
+  return { live: all.filter(isLive), byId: new Map(all.map(a => [a.id, a])) }
+}
+
 // Ids already looked up in $.agent.list(), so an unknown id costs one lookup.
 const looked = new Set<string>()
 
 // Match rows to the engine's agent list: adopt agents that were running before
 // this mod loaded, and end rows whose loop is gone.
 export async function sync($: EngineInterface) {
-  const live = (await $.agent.list()).filter(a => a.kind === 'local_agent' && LIVE.has(a.status))
-  const liveIds = new Set(live.map(a => a.id))
+  const { live, byId } = await engineAgents($)
   const now = await $.clock.now()
   await update($, agents, list => {
     const known = new Set(list.map(r => r.id))
     const ended = list.map(row =>
-      row.status === 'running' && !liveIds.has(row.id)
-        ? { ...row, status: 'stopped' as const, endedAt: now, tool: undefined }
+      row.status === 'running' && !isLive(byId.get(row.id))
+        ? { ...row, status: goneStatus(byId.get(row.id)), endedAt: now, tool: undefined }
         : row,
     )
     const adopted: AgentRow[] = live
